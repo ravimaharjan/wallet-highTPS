@@ -8,7 +8,8 @@ This project is the core of a digital wallet ledger that moves money between acc
 
 > **Note on hardware:** The architecture is designed for High TPS on production-grade, horizontally scaled infrastructure. Local tests run on a single developer laptop (20 CPU cores, 16 GB RAM) with one instance per component. If local throughput falls short of 10K TPS because of hardware limits, that is **not a failure**. See Section 6 for the deployment profiles and local pass criteria.
 > 
-Implementation of `wallet-design.md`. Java 21, Spring Boot 3.3, Kafka, one PostgreSQL database, Redis.
+See the [System Design document](docs/system%20design.md) for the architecture and high-TPS concepts.
+Java 21, Spring Boot 3.3, Kafka, one PostgreSQL database, Redis.
 
 ## Modules
 | Module | Role |
@@ -199,16 +200,3 @@ instead of Docker, set `HIKARI_TARGETS` to their actuator base URLs:
 ```bash
 HIKARI_TARGETS=api=http://localhost:8080,worker=http://localhost:8081,relay=http://localhost:8082 scripts/hikari-pool.sh
 ```
-
-## Key design points in code
-- `Topology`: `partition = account % P`. Accounts, ledger entries, deduplication records, and outbox rows live in one PostgreSQL schema.
-- The topic partition count must match `WALLET_PARTITIONS`. Changing it on an existing ledger changes account routing and requires a coordinated data and event migration.
-- Commands and credits share `wallet.account-events`, explicitly partitioned by account. Ledger consumers subscribe as one group; Kafka redistributes partitions on membership changes.
-- Set `WORKER_CONCURRENCY` to consumer threads per container. For example, `WORKER_CONCURRENCY=8 docker compose --profile app up -d --scale ledger-worker=4` starts 32 consumers sharing 32 partitions. Extra consumers are idle. Container-level balance is not guaranteed.
-- Batch mode is the default; set `WORKER_MODE=single` to process one event per transaction instead. Batch mode processes records from each partition together. `WORKER_BATCH_SIZE` controls the maximum records per poll in batch mode (default 500), not a guaranteed per-partition batch size.
-- `WORKER_MAX_POLL_INTERVAL_MS` defaults to 300000; size it for worst-case processing time, including database and DLQ delays. An exited consumer makes the worker health check fail.
-- A database owner row fences old group generations and serializes transactions for each partition during rebalances. Never run two ledger groups against the same ledger.
-- Offsets are committed only after the DB commit; `processed_events` (same tx) makes replays no-ops.
-- Account/seed id `0` is the treasury holding the negative seed counter-entry so `SUM(ledger) = 0` from the start.
-
-[batchprocessor.md](ref_docs/batchprocessor.md) describes the earlier batch design.
