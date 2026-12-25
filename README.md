@@ -1,12 +1,17 @@
-# High-TPS Digital Wallet & Ledger (Spring Boot)
+<h3 align="center">High-TPS Digital Wallet & Ledger</h3>
+<h4 align="center"> Spring Boot 3 / Java 21 / PostgreSQL / Redis / Kafka</h4>
+<p align="center">
+  <img src="images/wallet-design.jpeg" alt="Wallet Design" width="700" />
+</p>
+
 
 ## 1. Overview
 
-This project is the core of a digital wallet ledger that moves money between accounts. Under peak load, every service, components (API, Database operation, Kakfa etc ) must perform optimally to support high Transaction Per Second (TPS) to the max supported by the host machine's hardware (CPU, memory). At the same time, guaranteeing that money is never created, lost, or moved twice — even when processes or brokers crash mid-transaction.
+This project is the core of a digital wallet ledger that moves money between accounts. Under peak load, every components (API, Database operation, Kakfa etc ) must perform optimally to support high Transaction Per Second (TPS) supported by the host machine's resources (CPU, memory). At the same time, guaranteeing that money is never created, lost, or moved twice even when processes or brokers crash mid-transaction.
 
 **Primary learning goals:** distributed correctness, high-throughput database design, advanced Kafka (partitioning, ordering, exactly-once)
 
-> **Note on hardware:** The architecture is designed for High TPS on production-grade, horizontally scaled infrastructure. Local tests run on a single developer laptop (20 CPU cores, 16 GB RAM) with one instance per component. If local throughput falls short of 10K TPS because of hardware limits, that is **not a failure**. See Section 6 for the deployment profiles and local pass criteria.
+> **Note on hardware:** The architecture is designed for High TPS on production-grade, horizontally scaled infrastructure. Local tests run on a single developer laptop (20 CPU cores, 16 GB RAM) with one instance per component. If local throughput falls short of 10K TPS because of hardware limits, that is **not a failure**.
 > 
 See the [System Design document](docs/system%20design.md) for the architecture and high-TPS concepts.
 Java 21, Spring Boot 3.3, Kafka, one PostgreSQL database, Redis.
@@ -26,8 +31,10 @@ Java 21, Spring Boot 3.3, Kafka, one PostgreSQL database, Redis.
 
 ```bash
 scripts/mvn.sh clean package -DskipTests          # build all application JARs with JDK 21
-docker compose up -d --wait kafka postgres redis
-docker compose up kafka-init
+docker compose up -d --wait kafka postgres redis  # start the infrastructure containers
+docker compose up kafka-init                      # wait for Kafka topics and partitions to be created
+docker compose --profile app up -d --build        # start the applications (API, worker, relay)
+
 ```
 
 For a fresh development database, optionally seed accounts before starting the applications.
@@ -35,18 +42,12 @@ For a fresh development database, optionally seed accounts before starting the a
 Stop all applications and resolve or discard pending work first:
 
 ```bash
-scripts/seed.sh 1000 1000000
+scripts/seed.sh 100000 1000000
 ```
 
-Start the applications:
+## Try a single money transfer
 
-```bash
-docker compose --profile app up -d --build
-```
-
-## Try a single transfer
-
-Amounts are in paisa. Account ids must be at least 1 and differ; seeded accounts are `1..N`.
+Account ids must be at least 1 and differ; seeded accounts are `1..N`.
 
 The `idempotency_key` is a client-generated unique string, one per intended transfer. Generate a fresh UUID for each new transfer:
 
@@ -97,38 +98,6 @@ scripts/wait-drained.sh && scripts/reconcile.sh
 
 Run the destructive reset again between runs when a clean slate is needed.
 
-### Fixed Kafka backlog benchmark
-
-This benchmark preloads a fixed number of transfer commands directly into Kafka while the
-worker is stopped, then measures how long the worker and outbox relay take to complete
-the debit and credit legs. It does not exercise the transfer API or its idempotency checks.
-
-**Destructive:** each run deletes the development wallet data, Kafka topics and Redis
-data, and reseeds 100,000 accounts. Stop any independently started applications and
-other producers first; do not use it against data you need to keep. Docker Compose
-infrastructure and built application images must already be available. The script
-requires Python 3 and JDK 21 or newer (`javac`); it uses the Kafka container's runtime
-and Kafka client.
-
-```bash
-python3 scripts/backlog-test.py --mode batch --confirm-reset
-python3 scripts/backlog-test.py --mode single --events 50000 --confirm-reset
-```
-
-`--events` defaults to 50,000; use the same value for both modes. `--timeout` sets the
-maximum drain time in seconds (default 1800). Runs use the same seeded balances and
-deterministic command set. This benchmark requires 32 partitions and the default
-`ledger-workers` group. It leaves the worker and relay running and the transfer API
-stopped.
-
-The report includes observed drain time, completed transfers/s, database commits, WAL
-records and bytes, and average PostgreSQL container CPU. The timer starts before worker
-startup and ends after the final debit, credit, unpublished outbox, and Kafka-lag checks;
-polling therefore adds delay. Database statistics are system/database-wide and include
-the relay and monitoring queries, not just worker transactions. Docker CPU can exceed
-100% when PostgreSQL uses multiple cores. This test does not enable or require
-`pg_stat_statements`. It checks ledger consistency after the measured interval. If
-interrupted, the worker and relay may continue processing; stop them explicitly if needed.
 
 ## Observability
 
