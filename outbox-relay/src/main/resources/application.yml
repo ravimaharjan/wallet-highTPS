@@ -1,0 +1,21 @@
+server:
+  port: ${SERVER_PORT:8082}
+spring:
+  application:
+    name: outbox-relay
+management:
+  endpoints.web.exposure.include: health,prometheus
+  metrics:
+    tags.application: outbox-relay
+    distribution.percentiles-histogram.hikaricp.connections.acquire: true
+    distribution.percentiles-histogram.hikaricp.connections.usage: true
+wallet:
+  partitions: ${WALLET_PARTITIONS:32}
+  kafka-bootstrap: ${KAFKA_BOOTSTRAP:localhost:9092}
+  db:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/wallet?reWriteBatchedInserts=true}
+    username: ${DB_USER:wallet}
+    password: ${DB_PASSWORD:wallet}
+    pool-size: ${DB_POOL_SIZE:2}
+relay:
+  batch-size: ${RELAY_BATCH_SIZE:1000}

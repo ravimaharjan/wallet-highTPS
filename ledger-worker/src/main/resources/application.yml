@@ -1,0 +1,25 @@
+server:
+  port: ${SERVER_PORT:8081}
+spring:
+  application:
+    name: ledger-worker
+management:
+  endpoints.web.exposure.include: health,prometheus
+  metrics:
+    tags.application: ledger-worker
+    distribution.percentiles-histogram.hikaricp.connections.acquire: true
+    distribution.percentiles-histogram.hikaricp.connections.usage: true
+wallet:
+  partitions: ${WALLET_PARTITIONS:32}
+  kafka-bootstrap: ${KAFKA_BOOTSTRAP:localhost:9092}
+  db:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/wallet?reWriteBatchedInserts=true}
+    username: ${DB_USER:wallet}
+    password: ${DB_PASSWORD:wallet}
+    pool-size: ${DB_POOL_SIZE:10}
+worker:
+  concurrency: ${WORKER_CONCURRENCY:16}
+  group-id: ${WORKER_GROUP:ledger-workers}
+  max-poll-interval-ms: ${WORKER_MAX_POLL_INTERVAL_MS:300000}
+  mode: ${WORKER_MODE:batch}           # single = one transaction per event, batch = one transaction per polled partition batch
+  batch-size: ${WORKER_BATCH_SIZE:500}  # max records per poll in batch mode

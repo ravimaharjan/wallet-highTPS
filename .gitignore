@@ -1,0 +1,7 @@
+target/
+.m2repo/
+*.iml
+.idea/
+ref_docs/*
+loadtest/*
+results/*

@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: reconciliation
+  main:
+    web-application-type: none
+management:
+  endpoints.enabled-by-default: false
+wallet:
+  db:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/wallet}
+    username: ${DB_USER:wallet}
+    password: ${DB_PASSWORD:wallet}
+    pool-size: 2
+recon:
+  # true: the run is finished and consumers drained, so any in-flight transfer is a failure.
+  expect-quiesced: ${RECON_EXPECT_QUIESCED:true}

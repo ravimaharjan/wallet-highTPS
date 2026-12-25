@@ -1,0 +1,37 @@
+server:
+  port: ${SERVER_PORT:8080}
+  tomcat:
+    threads.max: 800
+    max-connections: 20000
+    accept-count: 2000
+spring:
+  application:
+    name: transfer-api
+  threads.virtual.enabled: true          # Java 21 virtual threads: blocking Kafka ack wait without WebFlux
+  data.redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+management:
+  endpoints.web.exposure.include: health,prometheus
+  metrics:
+    tags.application: transfer-api
+    distribution.percentiles-histogram.http.server.requests: true
+    distribution.percentiles-histogram.hikaricp.connections.acquire: true
+    distribution.percentiles-histogram.hikaricp.connections.usage: true
+wallet:
+  partitions: ${WALLET_PARTITIONS:32}
+  kafka-bootstrap: ${KAFKA_BOOTSTRAP:localhost:9092}
+  db:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/wallet?reWriteBatchedInserts=true}
+    username: ${DB_USER:wallet}
+    password: ${DB_PASSWORD:wallet}
+    pool-size: ${DB_POOL_SIZE:4}
+api:
+  idempotency-ttl-seconds: 86400
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    capacity: ${RATE_LIMIT_CAPACITY:2000}        # burst size per user
+    refill-per-second: ${RATE_LIMIT_REFILL:2000} # sustained requests/second per user
+  status-projector:
+    enabled: true
+    group-id: status-projector
